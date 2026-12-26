@@ -1,0 +1,41 @@
+-- ============================================================================
+-- SFPDFR - Watch Dogs 2 Police Mod (LSPDFR for Watch Dogs 2) v1.0.0
+-- Standalone ScriptHook Mod | Author: Diieeggoo0
+-- Controls: [E] at Police Station | [F5] SFPD Menu | [Y] Callout | [G] Stop/Arrest | [K] Code 3
+-- ============================================================================
+
+include("core/Storage.lua")
+include("core/Stations.lua")
+include("core/SFPDCore.lua")
+include("ui/PoliceHUD.lua")
+
+local script = Script()
+
+function script:OnLoad()
+	print("SFPDFR - Watch Dogs 2 Police Mod v1.0.0 cargado! ([F5] Menu SFPD | [E] Comisaria)")
+end
+
+function script:OnUpdate()
+	SFPDFR:OnUpdate()
+end
+
+function script:OnRender()
+	SFPDFR_OnRender()
+end
+
+function script:OnUnload()
+	SFPDFR:ClearActiveCall(true)
+	SFPDFR:CleanupEntities()
+end
+
+-- Consola F1 dedicada
+if ScriptHook and ScriptHook.RegisterCommand then
+	ScriptHook.RegisterCommand("sfpd", function() SFPDFR_ToggleMenu("radio") end, {}, "Abre el menu policial SFPDFR (F5)")
+	ScriptHook.RegisterCommand("duty", function() SFPDFR:ToggleDuty() end, {}, "Entra o sale de servicio SFPD")
+	ScriptHook.RegisterCommand("call", function(kind) SFPDFR:TriggerCallout((kind and #kind > 0) and kind or nil) end, {}, "Lanza un aviso policial SFPD ahora")
+	ScriptHook.RegisterCommand("stop", function() SFPDFR:TrafficStop() end, {}, "Da el alto (10-11) al vehiculo en mira")
+	ScriptHook.RegisterCommand("arrest", function() SFPDFR:ArrestTarget() end, {}, "Arresta al sospechoso en mira")
+	ScriptHook.RegisterCommand("backup", function() SFPDFR:CallBackup() end, {}, "Pide refuerzos SFPD (patrulla IA)")
+	ScriptHook.RegisterCommand("code3", function() SFPDFR:ToggleCode3() end, {}, "Activa o apaga sirena y balizas")
+	ScriptHook.RegisterCommand("station", function() SFPDFR_Stations:RouteToNearest() end, {}, "Marca ruta GPS 3D a la comisaria mas cercana")
+end

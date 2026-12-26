@@ -1,0 +1,33 @@
+name: Build & Publish SFPDFR Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate SFPDFR Mod
+        shell: pwsh
+        run: ./scripts/validate_sfpdfr.ps1
+
+      - name: Package Release ZIP
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $zipName = "SFPDFR_Watch_Dogs_2_Police_Mod_$tag.zip"
+          Compress-Archive -Path "sfpd-first-response", "Install_SFPDFR.bat", "README.md", "LICENSE", "CHANGELOG.md" -DestinationPath $zipName -Force
+          echo "ZIP_NAME=$zipName" >> $env:GITHUB_ENV
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ZIP_NAME }}
+          generate_release_notes: true

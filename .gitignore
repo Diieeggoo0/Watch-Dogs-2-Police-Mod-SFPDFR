@@ -1,0 +1,10 @@
+*.dll
+*.exe
+*.dat
+*.fat
+*.loc
+*.zip
+*.rar
+*.7z
+*.log
+sfpd_career.lua

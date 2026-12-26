@@ -1,0 +1,19 @@
+{
+	"name": "SFPDFR - Watch Dogs 2 Police Mod",
+	"author": "Diieeggoo0",
+	"version": "1.0.0",
+
+	"entrypoint": "main.lua",
+	"keyBinds": {
+		"sfpd_menu": "F5",
+		"sfpd_interact": "E",
+		"sfpd_accept": "Y",
+		"sfpd_decline": "N",
+		"sfpd_action": "G",
+		"sfpd_code3": "K",
+		"sfpd_up": "Up",
+		"sfpd_down": "Down",
+		"sfpd_select": "Return",
+		"sfpd_back": "Back"
+	}
+}
