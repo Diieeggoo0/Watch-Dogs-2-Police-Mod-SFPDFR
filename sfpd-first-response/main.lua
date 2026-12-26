@@ -12,7 +12,7 @@ include("ui/PoliceHUD.lua")
 local script = Script()
 
 function script:OnLoad()
-	print("SFPDFR - Watch Dogs 2 Police Mod v1.0.1 cargado! ([F5] Menu SFPD | [E] Comisaria)")
+	print("SFPDFR - Watch Dogs 2 Police Mod v1.0.2 by Syntex Labs cargado! ([F5] Menu SFPD | [E] Comisaria)")
 end
 
 function script:OnUpdate()

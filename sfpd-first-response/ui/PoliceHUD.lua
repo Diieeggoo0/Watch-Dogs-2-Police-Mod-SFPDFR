@@ -367,7 +367,7 @@ function P.drawMenu()
 	P.rect(x + 1, fy + 1, w - 2, footerH - 2, C.header)
 	local cur = P.items[P.sel]
 	P.text(x + 16, fy + 18, P.fit(cur and cur.hint or "", w - 32, body), C.text, body)
-	P.text(x + 16, fy + 38, "Flechas: Mover  |  Enter: Activar  |  Back: Volver  |  F5: Cerrar", C.dim, body)
+	P.text(x + 16, fy + 38, "Flechas: Mover | Enter: Activar | Back: Volver | F5: Cerrar | by Syntex Labs", C.dim, body)
 end
 
 function P.drawStationPrompt()

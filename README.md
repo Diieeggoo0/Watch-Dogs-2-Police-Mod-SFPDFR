@@ -1,6 +1,7 @@
-# SFPDFR — Watch Dogs 2 Police Mod (LSPDFR for Watch Dogs 2)
+# SFPDFR — Watch Dogs 2 Police Mod (LSPDFR for Watch Dogs 2) — by Syntex Labs
 
-[![Release](https://img.shields.io/github/v/release/Diieeggoo0/Watch-Dogs-2-Police-Mod-SFPDFR?label=Download%20Release&color=blue)](https://github.com/Diieeggoo0/Watch-Dogs-2-Police-Mod-SFPDFR/releases/latest)
+[![Syntex Labs](https://img.shields.io/badge/Made%20by-Syntex%20Labs-00D98E?style=flat&logo=github&logoColor=white)](https://github.com/Diieeggoo0)
+[![Release](https://img.shields.io/github/v/release/Diieeggoo0/Watch-Dogs-2-Police-Mod-SFPDFR?label=Download%20Release&color=00D98E)](https://github.com/Diieeggoo0/Watch-Dogs-2-Police-Mod-SFPDFR/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20PC-lightgrey.svg)](#installation)
 [![Mode](https://img.shields.io/badge/Mode-Offline%20Single--Player%20Only-green.svg)](#disclaimer)
@@ -84,5 +85,9 @@
 
 ---
 
-## Disclaimer
+## Credits & Disclaimer
+- **Created & maintained by:** **Syntex Labs** ([Diieeggoo0](https://github.com/Diieeggoo0))
+- **Companion Mod:** [DedSec Trainer Pro by Syntex Labs](https://github.com/Diieeggoo0/WD2-Extended-Spanish-Mods)
+- **Engine:** Nomad ScriptHook r185 for Watch Dogs 2
+
 This is a non-profit community modification designed **strictly for offline single-player** (`-eac_launcher`). It is not affiliated with Ubisoft and redistributes zero copyrighted game files or third-party binaries.

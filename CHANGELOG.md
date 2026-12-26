@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.2] - 2026-12-26
+
+### Added
+- **Official Syntex Labs Branding & Credits:** Added Syntex Labs attribution in `manifest.json`, `main.lua`, `PoliceHUD.lua` footer, and `README.md`.
+
 ## [1.0.1] - 2026-12-26
 
 ### Fixed & Improved
