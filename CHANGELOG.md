@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.1] - 2026-12-26
+
+### Fixed & Improved
+- **Native Watch Dogs 2 Weapons (`WD2_Weapon.*`):** Replaced `WD1_Weapon.*` keys with 100% native Watch Dogs 2 weapons (`DedSecTaser`, `P9mm`, `1911`, `SG590`, `R2000`, `Goblin`, `SMG11`, `DedSecSpecOps`, `ACS12`, `DedSecSniperTaser_DLC3`, `ACE`) so loadouts work natively in both Vanilla WD2 and WD2 Extended.
+- **Fixed Criminal Pursuit Vehicle Spawn:** Removed invalid `"Speed_01"` key from `CRIMINAL_VEHICLES`, keeping 100% verified `VehicleArchetype` keys (`Tezcas` / `Bratva`).
+- **5 Distinct Rank Uniforms + 4 Rank-Exclusive Tactical Abilities:**
+  - Rank 1 (*Cadete SFPD*): `ULC_Police` · 10-11 Traffic Stop, Arrest, Code 3.
+  - Rank 2 (*Oficial de Patrulla*): `CorruptCops.Gunman_M_01` · Unlocks **SFPD AI Backup Patrol**.
+  - Rank 3 (*Sargento Interceptor*): `CorruptCops.ArmoredGunman_M_01` · Unlocks **Roadblock / Traffic Freeze (40m)** (`roadblock`).
+  - Rank 4 (*Detective / FBI*): `BRONZE_PrivateEye` · Unlocks **ctOS Police Scanner (`TagAllEnemies`)** (`scan`).
+  - Rank 5 (*Comandante SWAT*): `GOLD_BlackOps` · Unlocks **Full SWAT Operation** (`swat`) + `Police.SWAT.SWAT_Oak` (12 official vehicles total).
+- **UI Polish (`PoliceHUD.lua`):** Added `X / Y` item counter badge and vertical scrollbar when scrolling through long menus.
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

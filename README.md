@@ -35,15 +35,15 @@
 
 ## 5 Progressive SFPD Ranks
 
-| Rank | Title | Required XP | Uniform | Patrol Vehicle | Service Loadout |
-| :-: | :--- | :---: | :--- | :--- | :--- |
-| 1 | **Cadete SFPD** | `0 XP` | SFPD Officer | `Police.01` (SFPD Cruiser) | Taser + P9mm |
-| 2 | **Oficial de Patrulla** | `150 XP` | SFPD Officer | `Police.01.01_Oak` + Police Van | Taser + PX4 + SG590 Shotgun |
-| 3 | **Sargento Interceptor** | `400 XP` | SFPD Sergeant | `Police.02` (High-Speed Interceptor) | Taser + 1911 SpecOps + MP5 |
-| 4 | **Detective / FBI** | `800 XP` | Detective Trenchcoat | `Offroad.05.05_FBI` + FBI Surveillance Van | Taser + Vector45 SpecOps + 416 Rifle |
-| 5 | **Comandante SWAT** | `1400 XP` | BlackOps Tactical SWAT | `Police.SWAT` Armored + Police Boat | Taser + Goblin SpecOps + M1014 + M107 |
+| Rank | Title | Required XP | Uniform | Patrol Vehicle | Native WD2 Loadout | Signature Rank Ability |
+| :-: | :--- | :---: | :--- | :--- | :--- | :--- |
+| 1 | **Cadete SFPD** | `0 XP` | SFPD Officer (`ULC_Police`) | `Police.01` | DedSecTaser + P9mm | 10-11 Traffic Stop, Arrest, Code 3 |
+| 2 | **Oficial de Patrulla** | `150 XP` | Tactical Officer SFPD | `Police.01.01_Oak` + Van | DedSecTaser + 1911 + SG590 | **SFPD AI Backup Patrol** (`backup`) |
+| 3 | **Sargento Interceptor** | `400 XP` | Armored SFPD Sergeant | `Police.02` Interceptor | DedSecTaser + R2000 + Goblin | **Roadblock Traffic Freeze 40m** (`roadblock`) |
+| 4 | **Detective / FBI** | `800 XP` | Detective Trenchcoat | `Offroad.05.05_FBI` + Van | DedSecTaser + SMG11 + DedSecSpecOps | **ctOS Police Scanner** (`scan`) |
+| 5 | **Comandante SWAT** | `1400 XP` | BlackOps Tactical SWAT | `Police.SWAT` + Boat | DedSecTaser + ACS12 + SniperTaser + ACE | **Full SWAT Operation** (`swat`) |
 
-*(Ambulance and Firetruck are also available in the Emergency Fleet from Rank 1!)*
+*(12 official emergency vehicles total — Ambulance and Firetruck are also unlocked from Rank 1!)*
 
 ---
 

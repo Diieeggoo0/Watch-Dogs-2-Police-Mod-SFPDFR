@@ -145,7 +145,7 @@ function P.buildItems()
 		for _, r in ipairs(SFPDFR.Ranks) do
 			local ok = (rank.level >= r.level)
 			add((ok and "[OK] " or ("[" .. r.minXP .. " XP] ")) .. r.name,
-				"Patrulla: " .. r.vehicleName,
+				"Habilidad: " .. (r.ability or r.vehicleName),
 				function()
 					if ok then SFPDFR:SpawnVehicle(r.vehicleKey, r.vehicleName, r.level)
 					else SFPDFR:Notify("Necesitas " .. r.minXP .. " XP SFPD", "danger") end
@@ -210,11 +210,23 @@ function P.buildItems()
 			SFPDFR:ToggleCode3()
 		end, "COD 3")
 
-		add("Pedir Refuerzos SFPD (Patrulla IA)", "Despliega patrulla aliada invencible", function()
+		add("Pedir Refuerzos SFPD (Patrulla IA)", "Despliega patrulla aliada invencible (Rango 2+)", function()
 			SFPDFR:CallBackup()
-		end, "APOYO")
+		end, rank.level >= 2 and "APOYO" or "RANGO 2")
 
-		add("Garaje Oficial SFPD / FBI / SWAT (11) >", "Vehiculos desbloqueados por rango", function()
+		add("Bloqueo / Corte de Trafico 40m", "Frena todos los vehiculos cercanos (Rango 3+)", function()
+			SFPDFR:RoadblockStopTraffic()
+		end, rank.level >= 3 and "CORTE" or "RANGO 3")
+
+		add("Escaner Policial ctOS (Marcar Todos)", "Detecta todos los sospechosos del area (Rango 4+)", function()
+			SFPDFR:PoliceScanner()
+		end, rank.level >= 4 and "FBI" or "RANGO 4")
+
+		add("Operativo SWAT Total (Blindado + Scan)", "Despliega blindado SWAT + escaneo (Rango 5)", function()
+			SFPDFR:DeploySWATOperation()
+		end, rank.level >= 5 and "SWAT" or "RANGO 5")
+
+		add("Garaje Oficial SFPD / FBI / SWAT (12) >", "12 vehiculos desbloqueados por rango", function()
 			P.setMode("fleet")
 		end, ">")
 
@@ -311,20 +323,26 @@ function P.drawMenu()
 	P.rect(x + math.floor(w / 2), y, math.ceil(w / 2), 3, pulseRed and C.blue or C.red)
 
 	P.rect(x + 1, y + 3, w - 2, headerH - 3, C.header)
-	P.text(x + 18, y + 24, P.fit(P.title, w - 36, big), C.text, big)
+	local cntStr = string.format("%d / %d", P.sel, #P.items)
+	local cw = P.width(cntStr, body) + 14
+	P.borderRect(x + w - 16 - cw, y + 14, cw, 20, C.blueDark, C.blue)
+	P.text(x + w - 16 - cw + 7, y + 24, cntStr, C.blue, body)
+	P.text(x + 18, y + 24, P.fit(P.title, w - cw - 44, big), C.text, big)
 	P.text(x + 18, y + 46, P.fit(P.subtitle, w - 36, body), C.blue, body)
 
 	local ly = y + headerH + 6
+	local hasScroll = (#P.items > P.rows)
+	local rowW = hasScroll and (w - 34) or (w - 24)
 	for r = 0, visCount - 1 do
 		local idx = P.top + r
 		local it = P.items[idx]
 		if not it then break end
 		local ry = ly + r * rowH
 		local isSel = (idx == P.sel)
-		P.borderRect(x + 12, ry + 2, w - 24, rowH - 4, isSel and C.sel or C.card, isSel and C.selBdr or C.cardBdr)
+		P.borderRect(x + 12, ry + 2, rowW, rowH - 4, isSel and C.sel or C.card, isSel and C.selBdr or C.cardBdr)
 		if isSel then P.rect(x + 12, ry + 2, 3, rowH - 4, C.blue) end
 
-		local right = x + w - 22
+		local right = x + 12 + rowW - 10
 		if it.tag and it.tag ~= "" then
 			local tw = P.width(it.tag, body) + 14
 			local bgCol = (it.tag == "ON DUTY" or it.tag == "ON" or it.tag == "LISTO" or it.tag == "ACTIVO") and C.onBg or C.blueDark
@@ -334,6 +352,14 @@ function P.drawMenu()
 			right = right - tw - 10
 		end
 		P.text(x + 24, ry + rowH / 2, P.fit(it.text, right - (x + 24), body), isSel and C.text or C.dim, body)
+	end
+
+	if hasScroll then
+		local listH = visCount * rowH - 4
+		local th = math.max(24, listH * P.rows / #P.items)
+		local ty = ly + 2 + (listH - th) * (P.top - 1) / math.max(1, #P.items - P.rows)
+		P.rect(x + w - 14, ly + 2, 4, listH, C.line)
+		P.rect(x + w - 14, ty, 4, th, C.blue)
 	end
 
 	local fy = y + h - footerH

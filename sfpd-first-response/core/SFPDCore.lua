@@ -5,7 +5,7 @@
 -- ============================================================================
 
 SFPDFR = {
-	Version = "1.0.0",
+	Version = "1.0.1",
 	OnDuty = false,
 	ActiveCall = nil,
 	LastTick = 0,
@@ -25,27 +25,30 @@ SFPDFR.Ranks = {
 		outfitName = "Uniforme Oficial SFPD",
 		vehicleKey = "Police.01",
 		vehicleName = "Patrulla SFPD",
-		weapons = { "WD1_Weapon.Pistols.Taser", "WD1_Weapon.Pistols.P9mm" }
+		ability = "Control 10-11, Arresto y Codigo 3",
+		weapons = { "WD2_Weapon.Tasers.DedSecTaser", "WD2_Weapon.Pistols.P9mm" }
 	},
 	{
 		level = 2,
 		name = "Oficial de Patrulla",
 		minXP = 150,
-		outfit = "_W2CH_MOD_AVATARPRESETS_DONOTUSE.ULC_Police",
-		outfitName = "Uniforme Oficial SFPD",
+		outfit = "W2CH_MOD_fac_corruptcops.CorruptCops.Gunman_M_01",
+		outfitName = "Oficial Tactico SFPD",
 		vehicleKey = "Police.01.01_Oak",
 		vehicleName = "Patrulla Oakland PD",
-		weapons = { "WD1_Weapon.Pistols.Taser", "WD1_Weapon.Pistols.PX4", "WD1_Weapon.Shotguns.SG590" }
+		ability = "Refuerzos SFPD (Patrulla IA)",
+		weapons = { "WD2_Weapon.Tasers.DedSecTaser", "WD2_Weapon.Pistols.1911", "WD2_Weapon.Shotguns.SG590" }
 	},
 	{
 		level = 3,
 		name = "Sargento Interceptor",
 		minXP = 400,
-		outfit = "_W2CH_MOD_AVATARPRESETS_DONOTUSE.ULC_Police",
-		outfitName = "Uniforme Sargento SFPD",
+		outfit = "W2CH_MOD_fac_corruptcops.CorruptCops.ArmoredGunman_M_01",
+		outfitName = "Sargento Blindado SFPD",
 		vehicleKey = "Police.02",
 		vehicleName = "Interceptor Policial SFPD",
-		weapons = { "WD1_Weapon.Pistols.Taser", "WD1_Weapon.Pistols.1911.SpecOps", "WD1_Weapon.SMGs.MP5" }
+		ability = "Bloqueo / Corte de Trafico (40m)",
+		weapons = { "WD2_Weapon.Tasers.DedSecTaser", "WD2_Weapon.SMGs.R2000", "WD2_Weapon.AssaultRifles.Goblin" }
 	},
 	{
 		level = 4,
@@ -55,17 +58,19 @@ SFPDFR.Ranks = {
 		outfitName = "Gabardina Detective / FBI",
 		vehicleKey = "Offroad.05.05_FBI",
 		vehicleName = "SUV Tactico FBI",
-		weapons = { "WD1_Weapon.Pistols.Taser", "WD1_Weapon.SMGs.Vector45ACP.SpecOps", "WD1_Weapon.AssaultRifles.416" }
+		ability = "Escaner Policial ctOS (TagAll)",
+		weapons = { "WD2_Weapon.Tasers.DedSecTaser", "WD2_Weapon.SMGs.SMG11", "WD2_Weapon.AssaultRifles.DedSecSpecOps" }
 	},
 	{
 		level = 5,
 		name = "Comandante SWAT",
 		minXP = 1400,
 		outfit = "_W2CH_MOD_AVATARPRESETS_DONOTUSE.GOLD_BlackOps",
-		outfitName = "Equipo Tactico SWAT",
+		outfitName = "Comandante Tactico SWAT",
 		vehicleKey = "Police.SWAT",
 		vehicleName = "Blindado Tactico SWAT",
-		weapons = { "WD1_Weapon.Pistols.Taser", "WD1_Weapon.AssaultRifles.Goblin.SpecOps", "WD1_Weapon.Shotguns.M1014", "WD1_Weapon.SniperRifles.M107" }
+		ability = "Operativo SWAT Total (Blindado + Apoyo)",
+		weapons = { "WD2_Weapon.Tasers.DedSecTaser", "WD2_Weapon.Shotguns.ACS12", "WD2_Weapon.SniperRifles.DedSecSniperTaser_DLC3", "WD2_Weapon.SniperRifles.ACE" }
 	}
 }
 
@@ -78,6 +83,7 @@ SFPDFR.Fleet = {
 	{ key = "Offroad.05.05_FBI",       name = "SUV Tactico FBI",          minRank = 4 },
 	{ key = "Heavy.BoxVan_01.FBI",     name = "Furgon Vigilancia FBI",    minRank = 4 },
 	{ key = "Police.SWAT",             name = "Blindado Tactico SWAT",    minRank = 5 },
+	{ key = "Police.SWAT.SWAT_Oak",    name = "Blindado SWAT Oakland",    minRank = 5 },
 	{ key = "Police.Boat",             name = "Lancha Guardacostas SFPD", minRank = 5 },
 	{ key = "Heavy.Ambulance_01",      name = "Ambulancia (Paramedico)",  minRank = 1 },
 	{ key = "Heavy.Firetruck",         name = "Camion de Bomberos",       minRank = 1 }
@@ -97,8 +103,7 @@ local FALLBACK_ZONES = {
 local CRIMINAL_VEHICLES = {
 	"Muscle.Retro_01_Lowrider.Retro_01_Lowrider_Tezcas",
 	"Muscle.02.02_Bratva",
-	"Muscle.Retro_05.Retro_05_Tezcas",
-	"Speed_01"
+	"Muscle.Retro_05.Retro_05_Tezcas"
 }
 
 SFPDFR.CalloutTypes = {
@@ -529,6 +534,11 @@ function SFPDFR:CallBackup()
 		self:Notify("Entra de servicio SFPD primero", "danger")
 		return
 	end
+	local rank = self:GetRankInfo()
+	if rank.level < 2 then
+		self:Notify("Refuerzos desbloqueados en Rango 2 (Oficial)", "danger")
+		return
+	end
 	local x, y, z = FrontPos(9.0)
 	if not x then return end
 	local arch = (VehicleArchetype and VehicleArchetype["Police.01"]) or "Police.01"
@@ -541,6 +551,84 @@ function SFPDFR:CallBackup()
 		pcall(SetIsVehicleAutonomous, veh, 1)
 		self:Notify("Refuerzos SFPD desplegados (Codigo 3)", "on")
 	end
+end
+
+-- Habilidad Rango 3 (Sargento Interceptor): Bloqueo / Corte de Trafico en 40m
+function SFPDFR:RoadblockStopTraffic()
+	if not self.OnDuty then
+		self:Notify("Entra de servicio SFPD primero", "danger")
+		return
+	end
+	local rank = self:GetRankInfo()
+	if rank.level < 3 then
+		self:Notify("Corte de Trafico requiere Rango 3 (Sargento)", "danger")
+		return
+	end
+	local plyId = GetPlayer()
+	if not plyId then return end
+	local okC, myVeh = pcall(GetCurrentVehicleEntityId, plyId)
+	local stopped = 0
+	if type(ScriptHook.GetEntitiesInRange) == "function" then
+		local ok, list = pcall(ScriptHook.GetEntitiesInRange, plyId, 40.0)
+		if ok and type(list) == "table" then
+			for _, id in ipairs(list) do
+				if id ~= plyId and (not okC or id ~= myVeh) and id ~= GetInvalidEntityId() then
+					local okCls, cls = pcall(ScriptHook.GetEntityClassName, id)
+					if okCls and type(cls) == "string" and string.find(string.lower(cls), "veh", 1, true) then
+						pcall(SetIsVehicleAutonomous, id, 0)
+						pcall(ForceVehicleStop, id)
+						stopped = stopped + 1
+					end
+				end
+			end
+		end
+	end
+	self:Notify(string.format("Bloqueo SFPD: %d vehiculos detenidos (40m)", stopped), "on")
+end
+
+-- Habilidad Rango 4 (Detective / FBI): Escaner Policial ctOS (TagAllEnemies)
+function SFPDFR:PoliceScanner()
+	if not self.OnDuty then
+		self:Notify("Entra de servicio SFPD primero", "danger")
+		return
+	end
+	local rank = self:GetRankInfo()
+	if rank.level < 4 then
+		self:Notify("Escaner ctOS requiere Rango 4 (Detective/FBI)", "danger")
+		return
+	end
+	if type(TagAllEnemies) == "function" then
+		pcall(TagAllEnemies)
+		self:Notify("Escaner ctOS FBI: Sospechosos marcados", "on")
+	end
+end
+
+-- Habilidad Rango 5 (Comandante SWAT): Operativo SWAT Total
+function SFPDFR:DeploySWATOperation()
+	if not self.OnDuty then
+		self:Notify("Entra de servicio SFPD primero", "danger")
+		return
+	end
+	local rank = self:GetRankInfo()
+	if rank.level < 5 then
+		self:Notify("Operativo SWAT requiere Rango 5 (Comandante)", "danger")
+		return
+	end
+	local x, y, z = FrontPos(10.0)
+	if x then
+		local arch = (VehicleArchetype and VehicleArchetype["Police.SWAT"]) or "Police.SWAT"
+		local ok, veh = pcall(SpawnEntityFromArchetype, arch, x, y, z, 0, 0, 0)
+		if ok and veh and veh ~= GetInvalidEntityId() then
+			TrackEnt(veh)
+			pcall(ActivateInvincibility, veh)
+			pcall(ScriptHook.EnableVehicleEmergencyLight, veh, true)
+			pcall(ScriptHook.EnableVehicleSiren, veh, true)
+			pcall(SetIsVehicleAutonomous, veh, 1)
+		end
+	end
+	if type(TagAllEnemies) == "function" then pcall(TagAllEnemies) end
+	if type(LooterAddAmmo) == "function" then pcall(LooterAddAmmo) end
+	self:Notify("OPERATIVO SWAT TOTAL DESPLEGADO (Codigo 3)", "on")
 end
 
 function SFPDFR:ToggleCode3()

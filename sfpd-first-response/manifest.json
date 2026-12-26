@@ -1,7 +1,7 @@
 {
 	"name": "SFPDFR - Watch Dogs 2 Police Mod",
 	"author": "Diieeggoo0",
-	"version": "1.0.0",
+	"version": "1.0.1",
 
 	"entrypoint": "main.lua",
 	"keyBinds": {

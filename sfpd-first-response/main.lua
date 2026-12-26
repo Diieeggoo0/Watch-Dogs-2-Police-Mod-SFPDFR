@@ -12,7 +12,7 @@ include("ui/PoliceHUD.lua")
 local script = Script()
 
 function script:OnLoad()
-	print("SFPDFR - Watch Dogs 2 Police Mod v1.0.0 cargado! ([F5] Menu SFPD | [E] Comisaria)")
+	print("SFPDFR - Watch Dogs 2 Police Mod v1.0.1 cargado! ([F5] Menu SFPD | [E] Comisaria)")
 end
 
 function script:OnUpdate()
@@ -38,4 +38,7 @@ if ScriptHook and ScriptHook.RegisterCommand then
 	ScriptHook.RegisterCommand("backup", function() SFPDFR:CallBackup() end, {}, "Pide refuerzos SFPD (patrulla IA)")
 	ScriptHook.RegisterCommand("code3", function() SFPDFR:ToggleCode3() end, {}, "Activa o apaga sirena y balizas")
 	ScriptHook.RegisterCommand("station", function() SFPDFR_Stations:RouteToNearest() end, {}, "Marca ruta GPS 3D a la comisaria mas cercana")
+	ScriptHook.RegisterCommand("roadblock", function() SFPDFR:RoadblockStopTraffic() end, {}, "Bloqueo policial: frena trafico en 40m (Rango 3+)")
+	ScriptHook.RegisterCommand("scan", function() SFPDFR:PoliceScanner() end, {}, "Escaner policial ctOS: marca sospechosos (Rango 4+)")
+	ScriptHook.RegisterCommand("swat", function() SFPDFR:DeploySWATOperation() end, {}, "Operativo SWAT total: blindado + escaneo (Rango 5)")
 end
