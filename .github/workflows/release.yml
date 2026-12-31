@@ -31,3 +31,47 @@ jobs:
         with:
           files: ${{ env.ZIP_NAME }}
           generate_release_notes: true
+
+      - name: Notify Discord Channel (MOD POLICIA ESP/EN)
+        if: ${{ secrets.DISCORD_WEBHOOK_SFPDFR != '' }}
+        shell: pwsh
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_SFPDFR }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          ZIP_NAME: ${{ env.ZIP_NAME }}
+        run: |
+          $tag = $env:TAG
+          $ver = $tag.TrimStart("v")
+          $repo = $env:REPO
+          $zip = $env:ZIP_NAME
+          $changelog = Get-Content -LiteralPath "CHANGELOG.md" -Raw -Encoding UTF8
+          $pattern = "(?s)## \[$([regex]::Escape($ver))\][^\r\n]*\r?\n(.*?)(?=\r?\n## \[|\z)"
+          $m = [regex]::Match($changelog, $pattern)
+          $notes = if ($m.Success) { $m.Groups[1].Value.Trim() } else { "New SFPDFR Police Mod release available on GitHub!" }
+          if ($notes.Length -gt 1600) { $notes = $notes.Substring(0, 1597) + "..." }
+
+          $releaseUrl = "https://github.com/$repo/releases/tag/$tag"
+          $downloadUrl = "https://github.com/$repo/releases/download/$tag/$zip"
+
+          $payload = @{
+            username = "Syntex Labs Releases"
+            embeds = @(
+              @{
+                title = "SFPDFR Police Mod $tag — New Release / Nueva Version"
+                url = $releaseUrl
+                description = $notes
+                color = 3899894
+                fields = @(
+                  @{ name = "Version"; value = "``$tag``"; inline = $true }
+                  @{ name = "Controls / Controles"; value = "``[F5]`` Menu | ``[E]`` Station | ``[Y]`` Dispatch | ``[G]`` Stop/Surrender"; inline = $true }
+                  @{ name = "Direct Download / Descarga (ZIP)"; value = "[Download $zip]($downloadUrl)"; inline = $false }
+                  @{ name = "Update / Actualizar"; value = "Run ``Install_SFPDFR.bat`` or use **Watch Dogs 2 Launcher Pro** -> Option ``[6]``."; inline = $false }
+                )
+                footer = @{ text = "Syntex Labs | MOD POLICIA ESP/EN (Channel 1588180804377509928)" }
+              }
+            )
+          } | ConvertTo-Json -Depth 6
+
+          Invoke-RestMethod -Uri $env:DISCORD_WEBHOOK.Trim() -Method Post -ContentType "application/json; charset=utf-8" -Body ([System.Text.Encoding]::UTF8.GetBytes($payload)) | Out-Null
+          Write-Host "Discord notified successfully."
