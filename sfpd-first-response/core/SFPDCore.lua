@@ -1,19 +1,26 @@
 -- ============================================================================
--- SFPDFR - core/SFPDCore.lua (Standalone LSPDFR Engine for Watch Dogs 2)
--- 5 Progressive Ranks, Uniforms, Weapons, 11 Vehicles, 5 Radio Callouts,
--- GPS 3D, 10-11 Traffic Stops, Arrests, Code 3 Lights/Siren & AI Backup.
+-- SFPDFR - core/SFPDCore.lua (v1.1.0 by Syntex Labs)
+-- Real Dispatch Queue ([Y] Accept / [N] Decline), Legal & Illegal NPC
+-- Interactions (ID Check, Non-Lethal Surrender, Cuff/Custody, Lethal Order,
+-- Ticket, Release, Evacuate), Target Marking, 5 Ranks & Multi-Unit Backup.
 -- ============================================================================
 
 SFPDFR = {
-	Version = "1.0.1",
+	Version = "1.1.0",
 	OnDuty = false,
+	PendingCall = nil,
 	ActiveCall = nil,
+	MarkedTarget = nil,
+	MarkedState = nil, -- "active" | "surrendered"
+	MarkedLegal = nil, -- true (civilian) | false (criminal)
+	LastStoppedVehicle = nil,
 	LastTick = 0,
 	LastDutyEnforce = 0,
 	NextAutoCallTime = 0,
 	SavedPreDutyModel = nil,
 	SpawnedEntities = {},
-	MaxEntities = 12
+	BackupUnits = {},
+	MaxEntities = 14
 }
 
 SFPDFR.Ranks = {
@@ -25,7 +32,7 @@ SFPDFR.Ranks = {
 		outfitName = "Uniforme Oficial SFPD",
 		vehicleKey = "Police.01",
 		vehicleName = "Patrulla SFPD",
-		ability = "Control 10-11, Arresto y Codigo 3",
+		ability = "Control 10-11, Rendicion, Arresto y Codigo 3",
 		weapons = { "WD2_Weapon.Tasers.DedSecTaser", "WD2_Weapon.Pistols.P9mm" }
 	},
 	{
@@ -36,7 +43,7 @@ SFPDFR.Ranks = {
 		outfitName = "Oficial Tactico SFPD",
 		vehicleKey = "Police.01.01_Oak",
 		vehicleName = "Patrulla Oakland PD",
-		ability = "Refuerzos SFPD (Patrulla IA)",
+		ability = "Refuerzos SFPD (Patrulla IA y Companero)",
 		weapons = { "WD2_Weapon.Tasers.DedSecTaser", "WD2_Weapon.Pistols.1911", "WD2_Weapon.Shotguns.SG590" }
 	},
 	{
@@ -47,7 +54,7 @@ SFPDFR.Ranks = {
 		outfitName = "Sargento Blindado SFPD",
 		vehicleKey = "Police.02",
 		vehicleName = "Interceptor Policial SFPD",
-		ability = "Bloqueo / Corte de Trafico (40m)",
+		ability = "Bloqueo / Corte de Trafico (40m) + Interceptor",
 		weapons = { "WD2_Weapon.Tasers.DedSecTaser", "WD2_Weapon.SMGs.R2000", "WD2_Weapon.AssaultRifles.Goblin" }
 	},
 	{
@@ -58,7 +65,7 @@ SFPDFR.Ranks = {
 		outfitName = "Gabardina Detective / FBI",
 		vehicleKey = "Offroad.05.05_FBI",
 		vehicleName = "SUV Tactico FBI",
-		ability = "Escaner Policial ctOS (TagAll)",
+		ability = "Escaner Policial ctOS (TagAll) + Refuerzo FBI",
 		weapons = { "WD2_Weapon.Tasers.DedSecTaser", "WD2_Weapon.SMGs.SMG11", "WD2_Weapon.AssaultRifles.DedSecSpecOps" }
 	},
 	{
@@ -69,7 +76,7 @@ SFPDFR.Ranks = {
 		outfitName = "Comandante Tactico SWAT",
 		vehicleKey = "Police.SWAT",
 		vehicleName = "Blindado Tactico SWAT",
-		ability = "Operativo SWAT Total (Blindado + Apoyo)",
+		ability = "Operativo SWAT Total (Blindado + Apoyo Pesado)",
 		weapons = { "WD2_Weapon.Tasers.DedSecTaser", "WD2_Weapon.Shotguns.ACS12", "WD2_Weapon.SniperRifles.DedSecSniperTaser_DLC3", "WD2_Weapon.SniperRifles.ACE" }
 	}
 }
@@ -116,7 +123,7 @@ SFPDFR.CalloutTypes = {
 	{
 		id = "shooting", code = "10-71",
 		title = "Asalto / Tiroteo de Bandas",
-		desc = "Acude a la escena y neutraliza la amenaza",
+		desc = "Acude a la escena: haz rendirse o abate",
 		rewardXP = 110, rewardCash = 10000, rewardRep = 45, autonomous = false
 	},
 	{
@@ -128,13 +135,19 @@ SFPDFR.CalloutTypes = {
 	{
 		id = "highspeed", code = "10-54",
 		title = "Fuga a Alta Velocidad (Codigo 3)",
-		desc = "Deten el deportivo fugado a toda velocidad",
+		desc = "Deten el vehiculo fugado a toda velocidad",
 		rewardXP = 130, rewardCash = 12000, rewardRep = 50, autonomous = true
+	},
+	{
+		id = "disturbance", code = "10-15",
+		title = "Disturbio / Sospechoso en Zona",
+		desc = "Identifica, haz rendirse sin morir o arresta",
+		rewardXP = 85, rewardCash = 7000, rewardRep = 40, autonomous = false
 	},
 	{
 		id = "ambush", code = "10-66",
 		title = "Apoyo a Unidad / Emboscada",
-		desc = "Responde en Codigo 3 y asegura el perimetro",
+		desc = "Responde en Codigo 3 y pide refuerzos",
 		rewardXP = 150, rewardCash = 15000, rewardRep = 60, autonomous = false
 	}
 }
@@ -143,6 +156,15 @@ local function GetPlayer()
 	local ok, plyId = pcall(GetLocalPlayerEntityId)
 	if not ok or not plyId or plyId == GetInvalidEntityId() then return nil end
 	return plyId
+end
+
+local function IsEntValid(ent)
+	if not ent or ent == GetInvalidEntityId() then return false end
+	if type(DoesEntityExist) == "function" then
+		local ok, ex = pcall(DoesEntityExist, ent)
+		if ok and ex == 0 then return false end
+	end
+	return true
 end
 
 local function TrackEnt(ent)
@@ -160,6 +182,7 @@ function SFPDFR:CleanupEntities()
 		if e and e ~= GetInvalidEntityId() then pcall(RemoveEntity, e) end
 		table.remove(self.SpawnedEntities, i)
 	end
+	self.BackupUnits = {}
 end
 
 function SFPDFR:Notify(msg, kind)
@@ -306,8 +329,8 @@ function SFPDFR:GoOnDuty()
 	self:EquipRankLoadout(true)
 	local rank = self:GetRankInfo()
 	self:SpawnVehicle(rank.vehicleKey, rank.vehicleName, 1)
-	self.NextAutoCallTime = os.clock() + 35
-	self:Notify(string.format("EN SERVICIO SFPD (%s) | [Y] Aviso [G] Alto/Arresto", rank.name), "on")
+	self.NextAutoCallTime = os.clock() + 30
+	self:Notify(string.format("EN SERVICIO SFPD (%s) | Dispatch activo", rank.name), "on")
 end
 
 function SFPDFR:GoOffDuty()
@@ -315,7 +338,9 @@ function SFPDFR:GoOffDuty()
 		self:Notify("No estas de servicio", "info")
 		return
 	end
+	self.PendingCall = nil
 	self:ClearActiveCall(true)
+	self:ClearMarkedTarget(true)
 	self.OnDuty = false
 	pcall(FelonySystemEnable, true)
 	local plyId = GetPlayer()
@@ -355,7 +380,7 @@ local function PickCalloutSpot()
 				if x and y and z then
 					local d = math.sqrt((x - px) ^ 2 + (y - py) ^ 2)
 					if d >= 160 and d <= 650 then
-						table.insert(candidates, { string.sub(ename, 24), x, y, z + 1.5 })
+						table.insert(candidates, { string.sub(ename, 24), x, y, z + 1.5, d })
 					end
 				end
 			end
@@ -363,10 +388,63 @@ local function PickCalloutSpot()
 	end
 	if #candidates > 0 then
 		local p = candidates[math.random(1, #candidates)]
-		return p[1], p[2], p[3], p[4]
+		return p[1], p[2], p[3], p[4], p[5]
 	end
 	local fb = FALLBACK_ZONES[math.random(1, #FALLBACK_ZONES)]
-	return fb[1], fb[2], fb[3], fb[4]
+	local d = math.sqrt((fb[2] - px) ^ 2 + (fb[3] - py) ^ 2)
+	return fb[1], fb[2], fb[3], fb[4], d
+end
+
+----------------------------------------------------------------------
+-- DISPATCH SYSTEM (Llamada entrante -> [Y] Aceptar / [N] Rechazar)
+----------------------------------------------------------------------
+function SFPDFR:OfferDispatchCall(typeId)
+	if not self.OnDuty then
+		self:Notify("Entra de servicio SFPD primero ([E] Comisaria / [F5])", "danger")
+		return false
+	end
+	local def = nil
+	if typeId then
+		for _, c in ipairs(self.CalloutTypes) do
+			if c.id == typeId then def = c; break end
+		end
+	end
+	if not def then def = self.CalloutTypes[math.random(1, #self.CalloutTypes)] end
+	local zoneName, tx, ty, tz, dist = PickCalloutSpot()
+	self.PendingCall = {
+		def = def,
+		zone = zoneName,
+		x = tx, y = ty, z = tz,
+		dist = dist or 300,
+		expiresAt = os.clock() + 25.0
+	}
+	self:Notify(string.format("DISPATCH [%s] %s (%s) - [Y] Acudir | [N] Rechazar", def.code, def.title, zoneName), "info")
+	return true
+end
+
+function SFPDFR:AcceptPendingOrRequest()
+	if not self.OnDuty then
+		self:Notify("Entra de servicio SFPD primero", "danger")
+		return false
+	end
+	if self.PendingCall then
+		local p = self.PendingCall
+		self.PendingCall = nil
+		return self:StartCallout(p.def, p.zone, p.x, p.y, p.z)
+	end
+	return self:OfferDispatchCall(nil)
+end
+
+function SFPDFR:DeclineOrCancelCall()
+	if self.PendingCall then
+		self.PendingCall = nil
+		self:Notify("Dispatch rechazado (asignado a otra unidad)", "off")
+		self.NextAutoCallTime = os.clock() + math.random(55, 95)
+		return
+	end
+	if self.ActiveCall then
+		self:ClearActiveCall(false)
+	end
 end
 
 function SFPDFR:ClearActiveCall(silent)
@@ -392,22 +470,8 @@ function SFPDFR:CompleteActiveCall(reason)
 	self.NextAutoCallTime = os.clock() + math.random(65, 110)
 end
 
-function SFPDFR:TriggerCallout(typeId)
-	if not self.OnDuty then
-		self:Notify("Entra de servicio SFPD primero ([E] en Comisaria o [F5])", "danger")
-		return false
-	end
+function SFPDFR:StartCallout(def, zoneName, tx, ty, tz)
 	self:ClearActiveCall(true)
-
-	local def = nil
-	if typeId then
-		for _, c in ipairs(self.CalloutTypes) do
-			if c.id == typeId then def = c; break end
-		end
-	end
-	if not def then def = self.CalloutTypes[math.random(1, #self.CalloutTypes)] end
-
-	local zoneName, tx, ty, tz = PickCalloutSpot()
 	local vehKey = CRIMINAL_VEHICLES[math.random(1, #CRIMINAL_VEHICLES)]
 	local arch = (VehicleArchetype and VehicleArchetype[vehKey]) or vehKey
 	local ent = nil
@@ -429,8 +493,24 @@ function SFPDFR:TriggerCallout(typeId)
 		arrived = false, dist = 0,
 		rewardXP = def.rewardXP, rewardCash = def.rewardCash, rewardRep = def.rewardRep
 	}
-	self:Notify(string.format("RADIO [%s] %s en %s", def.code, def.title, zoneName), "info")
+	self:Notify(string.format("ACUDIENDO [%s] %s en %s (GPS 3D activo)", def.code, def.title, zoneName), "on")
 	return true
+end
+
+function SFPDFR:TriggerCallout(typeId)
+	if not self.OnDuty then
+		self:Notify("Entra de servicio SFPD primero", "danger")
+		return false
+	end
+	local def = nil
+	if typeId then
+		for _, c in ipairs(self.CalloutTypes) do
+			if c.id == typeId then def = c; break end
+		end
+	end
+	if not def then def = self.CalloutTypes[math.random(1, #self.CalloutTypes)] end
+	local zoneName, tx, ty, tz = PickCalloutSpot()
+	return self:StartCallout(def, zoneName, tx, ty, tz)
 end
 
 function SFPDFR:TeleportToActiveCall()
@@ -443,20 +523,280 @@ function SFPDFR:TeleportToActiveCall()
 	self:Notify("Desplazado a escena " .. c.code, "info")
 end
 
-local function GetTargetEntity()
+----------------------------------------------------------------------
+-- TARGETING & REAL LEGAL / ILLEGAL NPC INTERACTIONS
+----------------------------------------------------------------------
+local function GetAimedOrNearEntity(preferNpc)
+	local plyId = GetPlayer()
+	local myVeh = nil
+	if plyId then
+		local okV, v = pcall(GetCurrentVehicleEntityId, plyId)
+		if okV and v and v ~= GetInvalidEntityId() then myVeh = v end
+	end
 	if type(GetReticleHitEntity) == "function" then
 		local ok, ent = pcall(GetReticleHitEntity)
-		if ok and ent and ent ~= GetInvalidEntityId() then return ent end
+		if ok and IsEntValid(ent) and ent ~= plyId and ent ~= myVeh then return ent end
+	end
+	if not plyId or type(ScriptHook.GetEntitiesInRange) ~= "function" then return nil end
+	local okL, list = pcall(ScriptHook.GetEntitiesInRange, plyId, 16.0)
+	if okL and type(list) == "table" then
+		local fallback = nil
+		for _, id in ipairs(list) do
+			if id ~= plyId and id ~= myVeh and IsEntValid(id) then
+				local _, ename = pcall(GetEntityName, id)
+				if not (type(ename) == "string" and string.sub(ename, 1, 8) == "MapIcon.") then
+					local _, cls = pcall(ScriptHook.GetEntityClassName, id)
+					local low = string.lower(tostring(cls or ""))
+					if preferNpc and (low:find("pawn", 1, true) or low:find("npc", 1, true)) then
+						return id
+					elseif (not preferNpc) and low:find("veh", 1, true) then
+						return id
+					end
+					if not fallback then fallback = id end
+				end
+			end
+		end
+		return fallback
 	end
 	return nil
 end
 
+local function IsEntityCriminal(ent)
+	if not IsEntValid(ent) then return false end
+	if type(IsPawnEnemy) == "function" then
+		local ok, r = pcall(IsPawnEnemy, ent)
+		if ok and (r == 1 or r == true) then return true end
+	end
+	if type(IsPawnInEnemyGroups) == "function" then
+		local ok, r = pcall(IsPawnInEnemyGroups, ent)
+		if ok and (r == 1 or r == true) then return true end
+	end
+	if type(GetCivilianThreatState) == "function" then
+		local ok, st = pcall(GetCivilianThreatState, ent)
+		if ok and tonumber(st) and tonumber(st) > 0 then return true end
+	end
+	return false
+end
+
+function SFPDFR:ClearMarkedTarget(silent)
+	if self.MarkedTarget and IsEntValid(self.MarkedTarget) then
+		if type(StopEntityHighlight) == "function" then pcall(StopEntityHighlight, self.MarkedTarget) end
+	end
+	self.MarkedTarget = nil
+	self.MarkedState = nil
+	self.MarkedLegal = nil
+	if not silent then self:Notify("Objetivo policial desmarcado", "off") end
+end
+
+-- Senalar / Fijar objetivo en mira (para rendicion o fuego autorizado)
+function SFPDFR:MarkTarget()
+	if not self.OnDuty then
+		self:Notify("Entra de servicio SFPD primero", "danger")
+		return nil
+	end
+	local ent = GetAimedOrNearEntity(true)
+	if not ent then
+		self:Notify("Apunta a un sospechoso o NPC primero", "danger")
+		return nil
+	end
+	self:ClearMarkedTarget(true)
+	self.MarkedTarget = ent
+	self.MarkedState = "active"
+	self.MarkedLegal = not IsEntityCriminal(ent)
+
+	if type(SetTargetTagEntity) == "function" then pcall(SetTargetTagEntity, ent) end
+	local _, x = pcall(GetEntityPosition, ent, 0)
+	local _, y = pcall(GetEntityPosition, ent, 1)
+	local _, z = pcall(GetEntityPosition, ent, 2)
+	if x and y and z and type(SetGPS3DTarget) == "function" then
+		pcall(SetGPS3DTarget, x, y, z)
+	end
+
+	local statusStr = self.MarkedLegal and "LEGAL (Ciudadano)" or "ILEGAL (Sospechoso/Banda)"
+	self:Notify("OBJETIVO SENALADO: " .. statusStr, self.MarkedLegal and "info" or "danger")
+	print(string.format("[SFPDFR] Objetivo fijado ID=%s | Estado=%s", tostring(ent), statusStr))
+	return ent
+end
+
+-- Pedir Documentacion / Escaneo ctOS (Legal vs Ilegal)
+function SFPDFR:CheckNPCId()
+	if not self.OnDuty then
+		self:Notify("Entra de servicio SFPD primero", "danger")
+		return
+	end
+	local ent = (self.MarkedTarget and IsEntValid(self.MarkedTarget)) and self.MarkedTarget or GetAimedOrNearEntity(true)
+	if not ent then
+		self:Notify("Apunta a un NPC para pedir documentacion", "danger")
+		return
+	end
+	local isCrim = IsEntityCriminal(ent)
+	local _, cls = pcall(ScriptHook.GetEntityClassName, ent)
+	local _, hash = pcall(ScriptHook.GetArchetypeHashByEntityId, ent)
+	local plyId = GetPlayer()
+	if plyId and type(StartCivilianLookAt) == "function" then pcall(StartCivilianLookAt, ent, plyId) end
+
+	self.MarkedTarget = ent
+	self.MarkedLegal = not isCrim
+	self.MarkedState = self.MarkedState or "active"
+
+	if isCrim then
+		self:Notify("MDT ctOS: ILEGAL / BUSCADO! Puedes hacerlo rendirse o abatir", "danger")
+	else
+		self:Notify("MDT ctOS: LEGAL (Sin antecedentes) - Multar o Dejar seguir", "on")
+	end
+	print(string.format("[SFPDFR MDT] ID=%s | Clase=%s | Hash=%s | %s",
+		tostring(ent), tostring(cls), tostring(hash), isCrim and "ILEGAL/HOSTIL" or "LEGAL/CIVIL"))
+end
+
+-- Hacer rendirse SIN MORIR (No Letal: desarma, frena huida, inmune a muerte, inmovilizado)
+function SFPDFR:OrderSurrender()
+	if not self.OnDuty then
+		self:Notify("Entra de servicio SFPD primero", "danger")
+		return
+	end
+	local ent = (self.MarkedTarget and IsEntValid(self.MarkedTarget)) and self.MarkedTarget or GetAimedOrNearEntity(true)
+	if not ent then
+		self:Notify("Senala o apunta a un sospechoso primero", "danger")
+		return
+	end
+	self.MarkedTarget = ent
+	self.MarkedState = "surrendered"
+
+	-- Garantizar que NO muere y cesa toda agresion/huida
+	pcall(SetPawnImmuneToDeath, ent, 1)
+	if type(SetCombatAllowedOverride) == "function" then pcall(SetCombatAllowedOverride, ent, 0) end
+	if type(StopFleeBehavior) == "function" then pcall(StopFleeBehavior, ent) end
+	if type(StopOnFootFleeBehavior) == "function" then pcall(StopOnFootFleeBehavior, ent) end
+	if type(AbortAICmdStandAndShoot) == "function" then pcall(AbortAICmdStandAndShoot, ent) end
+	pcall(SetPhysicsEnabled, ent, 0)
+	local plyId = GetPlayer()
+	if plyId and type(StartCivilianLookAt) == "function" then pcall(StartCivilianLookAt, ent, plyId) end
+
+	self:Notify("SOSPECHOSO RENDIDO (Vivo) - Usa Esposar/Custodia para detenerlo", "on")
+end
+
+-- Esposar y trasladar a custodia (recompensa mayor por arresto no letal!)
+function SFPDFR:CuffAndTransport()
+	if not self.OnDuty then
+		self:Notify("Entra de servicio SFPD primero", "danger")
+		return
+	end
+	local ent = (self.MarkedTarget and IsEntValid(self.MarkedTarget)) and self.MarkedTarget or GetAimedOrNearEntity(true)
+	if not ent then
+		self:Notify("Apunta o senala a un sospechoso primero", "danger")
+		return
+	end
+	local wasSurrendered = (self.MarkedTarget == ent and self.MarkedState == "surrendered")
+	pcall(SetPhysicsEnabled, ent, 1)
+	if type(GoToUnspawn) == "function" then pcall(GoToUnspawn, ent) end
+	pcall(RemoveEntity, ent)
+
+	local c = self:GetCareer()
+	c.arrests = (c.arrests or 0) + 1
+	self:ClearMarkedTarget(true)
+
+	if self.ActiveCall and self.ActiveCall.entity == ent then
+		self:CompleteActiveCall("Detencion sin bajas (Codigo 4)")
+		return
+	end
+	if wasSurrendered then
+		self:AddCareerXP(60, 3500, 40, "Custodia no letal completada")
+	else
+		self:AddCareerXP(40, 2500, 25, "Sospechoso arrestado")
+	end
+end
+
+-- Ordenar ABATIR al objetivo senalado (Fuego Autorizado a refuerzos/companeros)
+function SFPDFR:OrderLethalEngagement()
+	if not self.OnDuty then
+		self:Notify("Entra de servicio SFPD primero", "danger")
+		return
+	end
+	local ent = (self.MarkedTarget and IsEntValid(self.MarkedTarget)) and self.MarkedTarget or GetAimedOrNearEntity(true)
+	if not ent then
+		self:Notify("Senala un objetivo primero", "danger")
+		return
+	end
+	self.MarkedTarget = ent
+	self.MarkedState = "active"
+	pcall(SetPawnImmuneToDeath, ent, 0)
+	pcall(SetPhysicsEnabled, ent, 1)
+	if type(SetCombatAllowedOverride) == "function" then pcall(SetCombatAllowedOverride, ent, 1) end
+
+	local engaged = 0
+	for _, unit in ipairs(self.BackupUnits) do
+		if IsEntValid(unit) then
+			if type(SendAICmdSetCombatTarget) == "function" then pcall(SendAICmdSetCombatTarget, unit, ent) end
+			if type(SendAICommand_ShootAt) == "function" then pcall(SendAICommand_ShootAt, unit, ent) end
+			engaged = engaged + 1
+		end
+	end
+	if engaged > 0 then
+		self:Notify(string.format("FUEGO AUTORIZADO: %d unidades abatiendo objetivo", engaged), "danger")
+	else
+		self:Notify("FUEGO AUTORIZADO sobre objetivo senalado (puedes abatirlo)", "danger")
+	end
+end
+
+-- Acciones con ciudadanos LEGALES: Multar, Dejar Seguir, Evacuar zona
+function SFPDFR:IssueTicket()
+	if not self.OnDuty then
+		self:Notify("Entra de servicio SFPD primero", "danger")
+		return
+	end
+	local c = self:GetCareer()
+	c.stops = (c.stops or 0) + 1
+	self:AddCareerXP(15, 1200, 10, "Multa de trafico / civica emitida")
+	self:ReleaseStoppedVehicle(true)
+end
+
+function SFPDFR:ReleaseStoppedVehicle(silent)
+	if self.LastStoppedVehicle and IsEntValid(self.LastStoppedVehicle) then
+		pcall(ScriptHook.EnableVehicleEngine, self.LastStoppedVehicle, true)
+		pcall(SetIsVehicleAutonomous, self.LastStoppedVehicle, 1)
+		self.LastStoppedVehicle = nil
+		if not silent then
+			self:AddCareerXP(10, 500, 10, "Vehiculo liberado tras control")
+		end
+		return
+	end
+	if not silent then self:Notify("No hay vehiculo retenido en control 10-11", "info") end
+end
+
+function SFPDFR:EvacuateCivilians()
+	if not self.OnDuty then
+		self:Notify("Entra de servicio SFPD primero", "danger")
+		return
+	end
+	local plyId = GetPlayer()
+	if not plyId or type(ScriptHook.GetEntitiesInRange) ~= "function" then return end
+	local ok, list = pcall(ScriptHook.GetEntitiesInRange, plyId, 25.0)
+	local moved = 0
+	if ok and type(list) == "table" then
+		for _, id in ipairs(list) do
+			if id ~= plyId and IsEntValid(id) and not IsEntityCriminal(id) then
+				local _, cls = pcall(ScriptHook.GetEntityClassName, id)
+				if type(cls) == "string" and string.find(string.lower(cls), "pawn", 1, true) then
+					if type(StartOnFootFleeBehavior) == "function" then
+						pcall(StartOnFootFleeBehavior, id)
+						moved = moved + 1
+					end
+				end
+			end
+		end
+	end
+	self:Notify(string.format("Perimetro despejado (%d civiles evacuados)", moved), "on")
+end
+
+----------------------------------------------------------------------
+-- TRAFFIC STOP (10-11), QUICK ACTION [G], BACKUP UNITS & CODE 3
+----------------------------------------------------------------------
 function SFPDFR:TrafficStop()
 	if not self.OnDuty then
 		self:Notify("Entra de servicio SFPD primero", "danger")
 		return
 	end
-	local ent = GetTargetEntity()
+	local ent = GetAimedOrNearEntity(false)
 	if not ent and self.ActiveCall and self.ActiveCall.entity and (self.ActiveCall.dist or 999) <= 35 then
 		ent = self.ActiveCall.entity
 	end
@@ -468,6 +808,7 @@ function SFPDFR:TrafficStop()
 	pcall(ForceVehicleStop, ent)
 	pcall(ScriptHook.EnableVehicleEngine, ent, false)
 	pcall(SetVehicleLockState, ent, 1)
+	self.LastStoppedVehicle = ent
 
 	local c = self:GetCareer()
 	c.stops = (c.stops or 0) + 1
@@ -475,46 +816,16 @@ function SFPDFR:TrafficStop()
 		self:CompleteActiveCall("Vehiculo interceptado (10-11)")
 		return
 	end
-	self:AddCareerXP(25, 1500, 10, "Control 10-11 completado")
+	self:AddCareerXP(25, 1500, 10, "Control 10-11: Vehiculo detenido (Multar o Liberar)")
 end
 
 function SFPDFR:ArrestTarget()
-	if not self.OnDuty then
-		self:Notify("Entra de servicio SFPD primero", "danger")
-		return
-	end
-	local ent = GetTargetEntity()
-	if not ent then
-		local plyId = GetPlayer()
-		if plyId and type(ScriptHook.GetEntitiesInRange) == "function" then
-			local ok, list = pcall(ScriptHook.GetEntitiesInRange, plyId, 12.0)
-			if ok and type(list) == "table" then
-				for _, id in ipairs(list) do
-					if id ~= plyId and id ~= GetInvalidEntityId() then ent = id; break end
-				end
-			end
-		end
-	end
-	if not ent then
-		self:Notify("Apunta a un sospechoso para arrestar", "danger")
-		return
-	end
-	pcall(SendDamageToEntity, ent, 99999.0)
-	pcall(RemoveEntity, ent)
-
-	local c = self:GetCareer()
-	c.arrests = (c.arrests or 0) + 1
-	if self.ActiveCall and self.ActiveCall.entity == ent then
-		self:CompleteActiveCall("Sospechoso arrestado (Codigo 4)")
-		return
-	end
-	self:AddCareerXP(40, 2500, 25, "Sospechoso arrestado")
+	self:CuffAndTransport()
 end
 
--- Tecla rapida [G]: Control 10-11 si miras un vehiculo, Arresto si miras un NPC
 function SFPDFR:QuickContextualAction()
 	if not self.OnDuty then return end
-	local ent = GetTargetEntity()
+	local ent = GetAimedOrNearEntity(false)
 	if ent and type(ScriptHook.GetEntityClassName) == "function" then
 		local ok, cls = pcall(ScriptHook.GetEntityClassName, ent)
 		if ok and type(cls) == "string" and string.find(string.lower(cls), "veh", 1, true) then
@@ -524,46 +835,72 @@ function SFPDFR:QuickContextualAction()
 	end
 	if self.ActiveCall and self.ActiveCall.entity and (self.ActiveCall.dist or 999) <= 35 then
 		self:TrafficStop()
+	elseif self.MarkedTarget and IsEntValid(self.MarkedTarget) and self.MarkedState == "surrendered" then
+		self:CuffAndTransport()
 	else
-		self:ArrestTarget()
+		self:OrderSurrender()
 	end
 end
 
-function SFPDFR:CallBackup()
+-- Solicitar patrullas y unidades especializadas
+function SFPDFR:CallBackupUnit(unitType)
 	if not self.OnDuty then
 		self:Notify("Entra de servicio SFPD primero", "danger")
 		return
 	end
 	local rank = self:GetRankInfo()
-	if rank.level < 2 then
-		self:Notify("Refuerzos desbloqueados en Rango 2 (Oficial)", "danger")
+	local kind = string.lower(tostring(unitType or "patrol"))
+
+	if kind == "partner" then
+		local npc = GetAimedOrNearEntity(true)
+		local plyId = GetPlayer()
+		if npc and plyId then
+			pcall(ActivateInvincibility, npc)
+			pcall(SendAICommand_FollowTarget, npc, plyId)
+			table.insert(self.BackupUnits, npc)
+			self:Notify("Companero Oficial asignado (te sigue y cubre)", "on")
+		else
+			self:Notify("Apunta a un policia/NPC cercano para reclutar escolta", "danger")
+		end
 		return
 	end
-	local x, y, z = FrontPos(9.0)
+
+	local vehKey, label, minRank = "Police.01", "Patrulla SFPD", 1
+	if kind == "interceptor" then vehKey, label, minRank = "Police.02", "Interceptor SFPD", 3
+	elseif kind == "fbi" then vehKey, label, minRank = "Offroad.05.05_FBI", "Unidad Tactica FBI", 4
+	elseif kind == "swat" then vehKey, label, minRank = "Police.SWAT", "Blindado SWAT", 5
+	elseif kind == "ems" then vehKey, label, minRank = "Heavy.Ambulance_01", "Ambulancia EMS", 1
+	elseif kind == "fire" then vehKey, label, minRank = "Heavy.Firetruck", "Bomberos SFFD", 1
+	end
+
+	if rank.level < minRank then
+		self:Notify(string.format("%s requiere Rango %d", label, minRank), "danger")
+		return
+	end
+
+	local x, y, z = FrontPos(9.5)
 	if not x then return end
-	local arch = (VehicleArchetype and VehicleArchetype["Police.01"]) or "Police.01"
+	local arch = (VehicleArchetype and VehicleArchetype[vehKey]) or vehKey
 	local ok, veh = pcall(SpawnEntityFromArchetype, arch, x, y, z, 0, 0, 0)
 	if ok and veh and veh ~= GetInvalidEntityId() then
 		TrackEnt(veh)
+		table.insert(self.BackupUnits, veh)
 		pcall(ActivateInvincibility, veh)
 		pcall(ScriptHook.EnableVehicleEmergencyLight, veh, true)
 		pcall(ScriptHook.EnableVehicleSiren, veh, true)
 		pcall(SetIsVehicleAutonomous, veh, 1)
-		self:Notify("Refuerzos SFPD desplegados (Codigo 3)", "on")
+		self:Notify("Refuerzo en camino: " .. label .. " (Codigo 3)", "on")
 	end
 end
 
--- Habilidad Rango 3 (Sargento Interceptor): Bloqueo / Corte de Trafico en 40m
+function SFPDFR:CallBackup()
+	self:CallBackupUnit("patrol")
+end
+
 function SFPDFR:RoadblockStopTraffic()
-	if not self.OnDuty then
-		self:Notify("Entra de servicio SFPD primero", "danger")
-		return
-	end
+	if not self.OnDuty then self:Notify("Entra de servicio SFPD primero", "danger"); return end
 	local rank = self:GetRankInfo()
-	if rank.level < 3 then
-		self:Notify("Corte de Trafico requiere Rango 3 (Sargento)", "danger")
-		return
-	end
+	if rank.level < 3 then self:Notify("Corte de Trafico requiere Rango 3 (Sargento)", "danger"); return end
 	local plyId = GetPlayer()
 	if not plyId then return end
 	local okC, myVeh = pcall(GetCurrentVehicleEntityId, plyId)
@@ -572,7 +909,7 @@ function SFPDFR:RoadblockStopTraffic()
 		local ok, list = pcall(ScriptHook.GetEntitiesInRange, plyId, 40.0)
 		if ok and type(list) == "table" then
 			for _, id in ipairs(list) do
-				if id ~= plyId and (not okC or id ~= myVeh) and id ~= GetInvalidEntityId() then
+				if id ~= plyId and (not okC or id ~= myVeh) and IsEntValid(id) then
 					local okCls, cls = pcall(ScriptHook.GetEntityClassName, id)
 					if okCls and type(cls) == "string" and string.find(string.lower(cls), "veh", 1, true) then
 						pcall(SetIsVehicleAutonomous, id, 0)
@@ -586,46 +923,21 @@ function SFPDFR:RoadblockStopTraffic()
 	self:Notify(string.format("Bloqueo SFPD: %d vehiculos detenidos (40m)", stopped), "on")
 end
 
--- Habilidad Rango 4 (Detective / FBI): Escaner Policial ctOS (TagAllEnemies)
 function SFPDFR:PoliceScanner()
-	if not self.OnDuty then
-		self:Notify("Entra de servicio SFPD primero", "danger")
-		return
-	end
+	if not self.OnDuty then self:Notify("Entra de servicio SFPD primero", "danger"); return end
 	local rank = self:GetRankInfo()
-	if rank.level < 4 then
-		self:Notify("Escaner ctOS requiere Rango 4 (Detective/FBI)", "danger")
-		return
-	end
+	if rank.level < 4 then self:Notify("Escaner ctOS requiere Rango 4 (Detective/FBI)", "danger"); return end
 	if type(TagAllEnemies) == "function" then
 		pcall(TagAllEnemies)
 		self:Notify("Escaner ctOS FBI: Sospechosos marcados", "on")
 	end
 end
 
--- Habilidad Rango 5 (Comandante SWAT): Operativo SWAT Total
 function SFPDFR:DeploySWATOperation()
-	if not self.OnDuty then
-		self:Notify("Entra de servicio SFPD primero", "danger")
-		return
-	end
+	if not self.OnDuty then self:Notify("Entra de servicio SFPD primero", "danger"); return end
 	local rank = self:GetRankInfo()
-	if rank.level < 5 then
-		self:Notify("Operativo SWAT requiere Rango 5 (Comandante)", "danger")
-		return
-	end
-	local x, y, z = FrontPos(10.0)
-	if x then
-		local arch = (VehicleArchetype and VehicleArchetype["Police.SWAT"]) or "Police.SWAT"
-		local ok, veh = pcall(SpawnEntityFromArchetype, arch, x, y, z, 0, 0, 0)
-		if ok and veh and veh ~= GetInvalidEntityId() then
-			TrackEnt(veh)
-			pcall(ActivateInvincibility, veh)
-			pcall(ScriptHook.EnableVehicleEmergencyLight, veh, true)
-			pcall(ScriptHook.EnableVehicleSiren, veh, true)
-			pcall(SetIsVehicleAutonomous, veh, 1)
-		end
-	end
+	if rank.level < 5 then self:Notify("Operativo SWAT requiere Rango 5 (Comandante)", "danger"); return end
+	self:CallBackupUnit("swat")
 	if type(TagAllEnemies) == "function" then pcall(TagAllEnemies) end
 	if type(LooterAddAmmo) == "function" then pcall(LooterAddAmmo) end
 	self:Notify("OPERATIVO SWAT TOTAL DESPLEGADO (Codigo 3)", "on")
@@ -661,6 +973,21 @@ function SFPDFR:OnUpdate()
 		self:ApplyPoliceFactions()
 	end
 
+	-- Expiracion de llamada entrante de Dispatch
+	if self.PendingCall and now >= self.PendingCall.expiresAt then
+		self.PendingCall = nil
+		self:Notify("Llamada de Dispatch expirada (cubierta por otra unidad)", "off")
+		self.NextAutoCallTime = now + math.random(55, 95)
+	end
+
+	-- Seguimiento de objetivo senalado
+	if self.MarkedTarget and not IsEntValid(self.MarkedTarget) then
+		if self.MarkedState == "active" then
+			self:AddCareerXP(35, 2000, 15, "Objetivo senalado neutralizado")
+		end
+		self:ClearMarkedTarget(true)
+	end
+
 	if self.ActiveCall then
 		local c = self.ActiveCall
 		local _, px = pcall(GetEntityPosition, plyId, 0)
@@ -668,12 +995,9 @@ function SFPDFR:OnUpdate()
 		px, py = px or 0, py or 0
 
 		if c.entity and c.entity ~= GetInvalidEntityId() then
-			if type(DoesEntityExist) == "function" then
-				local okE, ex = pcall(DoesEntityExist, c.entity)
-				if okE and ex == 0 then
-					self:CompleteActiveCall("Objetivo neutralizado (" .. c.code .. ")")
-					return
-				end
+			if not IsEntValid(c.entity) then
+				self:CompleteActiveCall("Objetivo neutralizado (" .. c.code .. ")")
+				return
 			end
 			local okHp, hp = pcall(GetVehicleHealthPercentage, c.entity)
 			if okHp and type(hp) == "number" and hp <= 0.05 then
@@ -697,12 +1021,12 @@ function SFPDFR:OnUpdate()
 		c.dist = math.sqrt((c.x - px) ^ 2 + (c.y - py) ^ 2)
 		if not c.arrived and c.dist <= 35.0 then
 			c.arrived = true
-			self:Notify(string.format("En escena [%s]: pulsa [G] Alto 10-11 / Arrestar", c.code), "info")
+			self:Notify(string.format("En escena [%s]: [G] Alto/Rendicion | [F5] Menu", c.code), "info")
 		end
-	else
+	elseif not self.PendingCall then
 		local c = self:GetCareer()
 		if c.autoDispatch ~= false and self.NextAutoCallTime > 0 and now >= self.NextAutoCallTime then
-			self:TriggerCallout(nil)
+			self:OfferDispatchCall(nil)
 		end
 	end
 end

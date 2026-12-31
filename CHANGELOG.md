@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.1.0] - 2026-12-31
+
+### Added
+- **Real LSPDFR-Style Dispatch Queue (`[Y]` Accept / `[N]` Decline):** Incoming Dispatch calls now appear in a pulsing amber/red top banner with a 25-second response countdown. Press `[Y]` to accept and route via 3D GPS, or `[N]` to decline. Added 6th callout: `[10-15] Disturbio / Sospechoso en Zona`.
+- **Real Legal & Illegal NPC Interactions (`Interacciones NPC` submenu):**
+  - **MDT ctOS ID Check (`idcheck`):** Classifies any aimed NPC as `LEGAL (Ciudadano)` or `ILEGAL (Sospechoso/Banda)` via `IsPawnEnemy`, `IsPawnInEnemyGroups`, and `GetCivilianThreatState`.
+  - **Target Marking (`mark`):** Locks onto an NPC with `SetTargetTagEntity` + 3D GPS and displays a live **Marked Target Pill** below the radio banner.
+  - **Non-Lethal Surrender (`surrender` / `[G]`):** Disarms, stops fleeing, protects the suspect from dying (`SetPawnImmuneToDeath`), and immobilizes them alive.
+  - **Cuff & Transport (`cuff` / `[G]`):** Takes surrendered suspects into custody for bonus **+60 XP & +40 Rep**.
+  - **Authorize Lethal Fire (`engage`):** Orders all active AI backup/partners to shoot the marked target (`SendAICmdSetCombatTarget` + `SendAICommand_ShootAt`).
+  - **Civilian Actions:** Issue traffic/civic tickets (`ticket`), release stopped vehicles (`release`), and evacuate bystanders within 25m (`evac`).
+- **Multi-Unit Backup Dispatch (`Solicitar Patrullas y Refuerzos` submenu):** Request 7 specialized units (`patrol`, `partner`, `interceptor`, `fbi`, `swat`, `ems`, `fire`).
+- **Rounded Syntex Labs UI (`PoliceHUD.lua`):** Upgraded panel, rows, tags, toasts, and banners with true curved corners (`roundRect`), bold readable vector typography, and Syntex Labs Obsidian + Emerald/Blue styling.
+
 ## [1.0.2] - 2026-12-26
 
 ### Added

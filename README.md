@@ -8,7 +8,7 @@
 [![ScriptHook](https://img.shields.io/badge/Requires-Nomad%20ScriptHook%20r185-orange.svg)](#requirements)
 
 **Play as a real San Francisco Police Department (SFPD), FBI, or SWAT officer in Watch Dogs 2!**  
-**SFPDFR (SFPD First Response)** is a standalone, open-source **LSPDFR-inspired police mod for Watch Dogs 2 (PC)** built for Nomad ScriptHook r185. Walk up to interactive SFPD & Oakland PD precincts (`[E]`), go on duty, climb a **5-rank police career**, respond to **5 live radio callouts with 3D GPS**, perform **10-11 traffic stops**, make arrests, call AI backup units, and unlock **11 official emergency vehicles**.
+**SFPDFR (SFPD First Response) v1.1.0** is a standalone, open-source **LSPDFR-inspired police mod for Watch Dogs 2 (PC)** built for Nomad ScriptHook r185. Walk up to interactive SFPD & Oakland PD precincts (`[E]`), go on duty, climb a **5-rank police career**, accept or decline **real Dispatch alerts (`[Y]`/`[N]`)**, interact with **legal & illegal NPCs** (MDT ID check, **non-lethal surrender without killing**, cuff/custody, lethal engagement order, tickets, civilian evacuation), request **7 types of AI backup units**, and unlock **12 official emergency vehicles**.
 
 > **Español:** ¿Buscas un **mod de policía para Watch Dogs 2** estilo **LSPDFR**? Lee la [Guía en Español más abajo](#guia-en-espanol).  
 > **Compatible with:** Vanilla Watch Dogs 2 (Offline `-eac_launcher`), **WATCH_DOGS 2 Extended (WD2E)**, and **[DedSec Trainer Pro](https://github.com/Diieeggoo0/WD2-Extended-Spanish-Mods)** (uses `F5` / `E` / `Y` / `N` / `G` / `K` — zero keybind conflicts!).
@@ -23,14 +23,22 @@
   - Sets **SFPD as allies** (`RelationShips["Friend"]` + felony immunity while on duty) and marks **criminal gangs** (Tezcas, Bratva, Auntie Shu Boys, 580s, Sons of Ragnarok, Prime_Eight) as hostiles.
 - **Persistent 5-Rank SFPD Career (`ScriptHook/data/sfpd_career.lua`):**
   - Every resolved callout, traffic stop (`10-11`), and arrest awards **SFPD XP**, **Cash**, and **WD2E Good Reputation** (`AddReputationPoints`), automatically promoting you and unlocking higher-tier gear and vehicles!
-- **5 Live Radio Callout Types + Auto-Dispatch:**
+- **6 Live Dispatch Callout Types + Real Accept/Decline Queue (`[Y]` / `[N]`):**
+  - Incoming Dispatch alerts appear on your top HUD with a 25-second response timer — press **`[Y]`** to respond (Code 3 + 3D GPS) or **`[N]`** to decline so another unit takes it.
   - **`[10-80]`** Stolen Vehicle / High-Speed AI Pursuit
   - **`[10-71]`** Gang Assault / Shots Fired
   - **`[10-32]`** Suspicious Vehicle / Contraband Inspection
   - **`[10-54]`** High-Speed Sports Car Fugitive (Code 3)
+  - **`[10-15]`** Disturbance / Armed Suspect in Area (Non-Lethal Surrender or Arrest)
   - **`[10-66]`** Officer Needs Assistance / Active Ambush
-- **Live Pulsing Blue/Red Police Radio HUD:** Centered top dispatch banner with live distance in meters, 3D GPS routing (`SetGPS3DTarget`), and quick-action hints.
-- **Tactical Police Actions:** Contextual **`[G]`** key (Traffic Stop `10-11` on vehicles / Arrest on suspects), **`[K]`** Code 3 (Siren + Emergency Lights + Spotlight), and **AI SFPD Backup Patrols**.
+- **Real Legal & Illegal NPC Interactions & Target Marking:**
+  - **MDT ctOS ID Check (`idcheck`):** Inspects any aimed NPC to determine if they are **LEGAL (Civilian)** or **ILEGAL (Wanted/Hostile)**.
+  - **Mark / Lock Target (`mark`):** Tags the suspect with 3D GPS and displays a live **Marked Target Pill** on the HUD.
+  - **Non-Lethal Surrender (`surrender` / `[G]`):** Disarms, stops fleeing, makes the suspect immune to death, and holds them alive for safe custody — **Cuff & Transport (`cuff`)** awards **+60 XP & +40 Rep**!
+  - **Authorize Lethal Fire (`engage`):** Orders all active AI backup/partners to engage and neutralize the marked target.
+  - **Legal Citizen Actions:** Issue traffic/civic tickets (`ticket`), release stopped vehicles (`release`), and evacuate bystanders within 25m (`evac`).
+- **Multi-Unit Backup Dispatch (7 Units):** Request **SFPD Patrol**, **On-Foot AI Partner** (follows & fires on marked target), **High-Speed Interceptor**, **FBI Tactical SUV**, **Heavy SWAT Van**, **EMS Ambulance**, or **SFFD Firetruck**.
+- **Rounded Syntex Labs Police HUD:** Curved obsidian matte UI with bold readable vector typography, pulsing Blue/Red radio bar, Dispatch Queue banner, and Marked Target status pill.
 
 ---
 
@@ -54,11 +62,11 @@
 | :--- | :--- |
 | **`E`** | Interact at any Police Station (`< 16m`) to open the **SFPD Station Menu** |
 | **`F5`** | Open / close the **SFPDFR Radio & Tactical Menu** anywhere |
-| **`Y`** | Request / accept a new **Police Radio Callout** while on duty |
-| **`N`** | Cancel active callout (`10-22`) |
-| **`G`** | Contextual action: **`10-11 Traffic Stop`** (aiming at vehicle) or **Arrest** (aiming at suspect) |
+| **`Y`** | Accept incoming **Dispatch Alert** (or request a new Dispatch callout) |
+| **`N`** | Decline incoming Dispatch alert or cancel active callout (`10-22`) |
+| **`G`** | Contextual action: **`10-11 Traffic Stop`** (vehicle), **Non-Lethal Surrender** (suspect), or **Cuff/Custody** (surrendered suspect) |
 | **`K`** | Toggle **Code 3** (Siren + Emergency Lights + Spotlight) in your patrol car |
-| **`F1`** | Console commands: `sfpd`, `duty`, `call`, `stop`, `arrest`, `backup`, `code3`, `station` |
+| **`F1`** | Console commands: `sfpd`, `duty`, `dispatch`, `call`, `mark`, `idcheck`, `surrender`, `cuff`, `engage`, `ticket`, `release`, `evac`, `backup`, `partner`, `code3`, `station` |
 
 ---
 
