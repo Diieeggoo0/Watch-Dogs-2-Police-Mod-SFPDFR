@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Publica el anuncio de la version actual de SFPDFR Police Mod en Discord (MOD POLICIA ESP/EN).
+    Publica un Embed premium Syntex Labs de la version actual de SFPDFR Police Mod en Discord.
 .EXAMPLE
     .\scripts\notify_discord.ps1 -WebhookUrl "https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN"
 #>
@@ -21,32 +21,53 @@ $manifest = Get-Content -LiteralPath (Join-Path $root "sfpd-first-response\manif
 $ver = if ($Version) { $Version.TrimStart("v") } else { $manifest.version }
 $tag = "v$ver"
 $repo = "Diieeggoo0/Watch-Dogs-2-Police-Mod-SFPDFR"
+$repoUrl = "https://github.com/$repo"
+$releaseUrl = "$repoUrl/releases/tag/$tag"
 $asset = "SFPDFR_Watch_Dogs_2_Police_Mod_$tag.zip"
+$downloadUrl = "$repoUrl/releases/download/$tag/$asset"
+$avatar = "https://avatars.githubusercontent.com/Diieeggoo0"
+$banner = "https://opengraph.githubassets.com/$tag/$repo"
 
 $changelog = Get-Content -LiteralPath (Join-Path $root "CHANGELOG.md") -Raw -Encoding UTF8
 $pattern = "(?s)## \[$([regex]::Escape($ver))\][^\r\n]*\r?\n(.*?)(?=\r?\n## \[|\z)"
 $m = [regex]::Match($changelog, $pattern)
 $notes = if ($m.Success) { $m.Groups[1].Value.Trim() } else { "New SFPDFR Police Mod release available on GitHub!" }
-if ($notes.Length -gt 1600) { $notes = $notes.Substring(0, 1597) + "..." }
+$notes = [regex]::Replace($notes, "(?m)^###\s+([^\r\n]+)", "✨ **$1**")
+if ($notes.Length -gt 3200) { $notes = $notes.Substring(0, 3197) + "..." }
 
 $payload = @{
-    username = "Syntex Labs Releases"
+    username = "SYNTEX LABS • Releases"
+    avatar_url = $avatar
     embeds = @(
         @{
-            title = "SFPDFR Police Mod $tag — New Release / Nueva Version"
-            url = "https://github.com/$repo/releases/tag/$tag"
-            description = $notes
+            author = @{
+                name = "SYNTEX LABS · SFPDFR POLICE MOD (ESP / EN)"
+                url = $repoUrl
+                icon_url = $avatar
+            }
+            title = "🚔 SFPDFR Police Mod $tag — New Release / Nueva Versión"
+            url = $releaseUrl
+            description = "$notes`n`n▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬"
             color = 3899894
+            thumbnail = @{ url = $avatar }
+            image = @{ url = $banner }
             fields = @(
-                @{ name = "Version"; value = "``$tag``"; inline = $true }
-                @{ name = "Controls / Controles"; value = "``[F5]`` Menu | ``[E]`` Station | ``[Y]`` Dispatch | ``[G]`` Stop/Surrender"; inline = $true }
-                @{ name = "Direct Download / Descarga (ZIP)"; value = "[Download $asset](https://github.com/$repo/releases/download/$tag/$asset)"; inline = $false }
-                @{ name = "Update / Actualizar"; value = "Run ``Install_SFPDFR.bat`` or use **Watch Dogs 2 Launcher Pro** -> Option ``[6]``."; inline = $false }
+                @{ name = "🏷️ Version / Versión"; value = "``$tag``"; inline = $true }
+                @{ name = "🚔 Mode / Modo"; value = "Standalone · Offline ``-eac_launcher``"; inline = $true }
+                @{ name = "🛡️ Status"; value = "Verified · 0 Binaries"; inline = $true }
+                @{ name = "🎮 Keybinds / Controles"; value = "``[F5]`` Menú SFPD  •  ``[E]`` Comisaría  •  ``[Y]`` Acudir Dispatch  •  ``[N]`` Rechazar  •  ``[G]`` Alto / Rendirse / Esposar  •  ``[K]`` Código 3"; inline = $false }
+                @{ name = "📦 Direct Download / Descarga"; value = "⬇️ [**Download $asset**]($downloadUrl)"; inline = $false }
+                @{ name = "🔗 Official Links / Enlaces"; value = "🏠 [GitHub Repository]($repoUrl)  •  📋 [Release $tag]($releaseUrl)  •  📖 [README & Guide]($repoUrl#readme)"; inline = $false }
+                @{ name = "⚡ 1-Click Update / Actualizar"; value = "Run ``Install_SFPDFR.bat`` or open **Watch Dogs 2 Launcher Pro** → Option ``[6]``. In-game: ``F1`` → ``reloadall``."; inline = $false }
             )
-            footer = @{ text = "Syntex Labs | MOD POLICIA ESP/EN (Channel 1588180804377509928)" }
+            footer = @{
+                text = "Syntex Labs • SFPDFR Watch Dogs 2 Police Mod (LSPDFR) • MIT License"
+                icon_url = $avatar
+            }
+            timestamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
         }
     )
 } | ConvertTo-Json -Depth 6
 
 Invoke-RestMethod -Uri $WebhookUrl.Trim() -Method Post -ContentType "application/json; charset=utf-8" -Body ([System.Text.Encoding]::UTF8.GetBytes($payload)) | Out-Null
-Write-Host "[OK] Anuncio de SFPDFR Police Mod $tag enviado al canal MOD POLICIA ESP/EN (1588180804377509928)." -ForegroundColor Green
+Write-Host "[OK] Embed premium de SFPDFR Police Mod $tag enviado a MOD-POLICIA-WD2." -ForegroundColor Green

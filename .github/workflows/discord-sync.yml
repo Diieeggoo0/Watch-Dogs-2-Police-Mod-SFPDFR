@@ -20,7 +20,7 @@ jobs:
           PUSHER: ${{ github.actor }}
         run: |
           python3 - <<'EOF'
-          import json, os, urllib.request
+          import datetime, json, os, urllib.request
 
           webhook = os.environ["DISCORD_WEBHOOK"].strip()
           repo = os.environ["REPO"]
@@ -34,33 +34,44 @@ jobs:
               sha = (c.get("id") or "")[:7]
               msg = (c.get("message") or "").splitlines()[0]
               url = c.get("url") or f"https://github.com/{repo}/commit/{sha}"
-              lines.append(f"- [`{sha}`]({url}) {msg}")
+              lines.append(f"▸ [`{sha}`]({url}) {msg}")
           if len(commits) > 8:
-              lines.append(f"... and {len(commits) - 8} more commits")
+              lines.append(f"*… and {len(commits) - 8} more commits*")
 
           desc = "\n".join(lines) if lines else "Repository updated."
           repo_url = f"https://github.com/{repo}"
+          avatar = "https://avatars.githubusercontent.com/Diieeggoo0"
 
           payload = {
-              "username": "GitHub | Syntex Labs",
+              "username": "SYNTEX LABS • GitHub Log",
+              "avatar_url": avatar,
               "embeds": [{
-                  "title": f"[{repo}:{branch}] {len(commits)} new update(s)",
+                  "author": {
+                      "name": f"GitHub Sync · {repo}",
+                      "url": repo_url,
+                      "icon_url": avatar
+                  },
+                  "title": f"🔄 {len(commits)} new update(s) pushed to `{branch}`",
                   "url": compare_url,
                   "description": desc,
                   "color": 3899894,
                   "fields": [
-                      {"name": "Repository", "value": f"[{repo}]({repo_url})", "inline": True},
-                      {"name": "Author", "value": f"`{pusher}`", "inline": True},
-                      {"name": "Releases", "value": f"[Latest Release]({repo_url}/releases/latest)", "inline": True}
+                      {"name": "👤 Author", "value": f"`{pusher}`", "inline": True},
+                      {"name": "🏠 Repository", "value": f"[Open GitHub]({repo_url})", "inline": True},
+                      {"name": "📦 Latest Release", "value": f"[Download ZIP]({repo_url}/releases/latest)", "inline": True}
                   ],
-                  "footer": {"text": "Syntex Labs | MOD POLICIA ESP/EN (Channel 1588180804377509928)"}
+                  "footer": {
+                      "text": "Syntex Labs • SFPDFR Police Mod (ESP/EN) • GitHub Sync",
+                      "icon_url": avatar
+                  },
+                  "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
               }]
           }
 
           req = urllib.request.Request(
               webhook,
               data=json.dumps(payload).encode("utf-8"),
-              headers={"Content-Type": "application/json", "User-Agent": "SyntexLabs-GitHubSync/1.0"}
+              headers={"Content-Type": "application/json", "User-Agent": "SyntexLabs-GitHubSync/2.0"}
           )
           with urllib.request.urlopen(req, timeout=15) as resp:
               print("Discord push log sent:", resp.status)
